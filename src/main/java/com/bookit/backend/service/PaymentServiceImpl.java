@@ -8,12 +8,12 @@ import com.bookit.backend.payment.PaymentGateway;
 import com.bookit.backend.payment.PaymentGatewayResponse;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.PaymentRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -25,26 +25,31 @@ public class PaymentServiceImpl implements PaymentService{
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentGateway paymentGateway;
+    private final PaymentPersistenceService paymentPersistenceService;
     private final UserService userService;
 
 
     @Override
-    @Transactional
     public PaymentResponse createPayment(
             UUID bookingId,
             PaymentCreateRequest paymentCreateRequest
     ) {
+
         // 1. Validate parameters
-        if(paymentCreateRequest == null) {
+        if (paymentCreateRequest == null) {
             log.debug(
-                    "Received null for paymentCreateRequest with booking id :{}",
+                    "Received null for paymentCreateRequest with booking id: {}",
                     bookingId
             );
+
             throw new IllegalArgumentException(
                     "Payment request cannot be null"
             );
         }
+
         if (bookingId == null) {
+            log.debug("Booking id cannot be null");
+
             throw new IllegalArgumentException(
                     "Booking id cannot be null"
             );
@@ -58,70 +63,108 @@ public class PaymentServiceImpl implements PaymentService{
 
         // 2. Fetch booking
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow( () -> {
-                   log.debug("Booking not found for id : {}", bookingId);
-                   return new ResourceNotFoundException(
-                           "Booking",
-                           "BookingId",
-                           bookingId.toString()
-                   );
+                .orElseThrow(() -> {
+
+                    log.debug(
+                            "Booking not found for id: {}",
+                            bookingId
+                    );
+
+                    return new ResourceNotFoundException(
+                            "Booking",
+                            "BookingId",
+                            bookingId.toString()
+                    );
                 });
+
 
         // 3. Validate booking status
         if (booking.getStatus() != BookingStatus.PENDING) {
+
             throw new IllegalStateException(
                     "Payment cannot be initiated for booking with status: "
                             + booking.getStatus()
             );
         }
 
+
+        // 4. Validate ownership
         User loggedInUser = userService.getCurrentUser();
-        if (!booking.getUser().getUserId().equals(loggedInUser.getUserId())) {
+
+        if (!booking.getUser()
+                .getUserId()
+                .equals(loggedInUser.getUserId())) {
+
             throw new AccessDeniedException(
                     "You do not have access to this booking"
             );
         }
 
-            // 4. Create payment
-        Payment payment = new Payment();
 
-        payment.setPaymentMethod(
-                paymentCreateRequest.getPaymentMethod()
-        );
-        // Gateway will provide this after processing
-        payment.setPaymentStatus(PaymentStatus.PENDING);
-        payment.setAmount(booking.getTotalAmount());
-        payment.setBooking(booking);
-        payment.setTransactionReference(null);
-
-        // 5. Save payment object
-        Payment savedPayment = paymentRepository.save(payment);
+        /*
+         * --------------------------------------------------
+         * TRANSACTION A
+         *
+         * Create Payment with PENDING status
+         *
+         * Transaction commits inside
+         * PaymentPersistenceService
+         * --------------------------------------------------
+         */
+        Payment payment =
+                paymentPersistenceService.createPendingPayment(
+                        booking,
+                        paymentCreateRequest
+                );
 
         log.debug(
                 "Payment created with id: {} for booking id: {}",
-                savedPayment.getPaymentId(),
+                payment.getPaymentId(),
                 bookingId
         );
 
-        // 5. Process payment through gateway
+
+        /*
+         * --------------------------------------------------
+         * NO DATABASE TRANSACTION
+         *
+         * External payment gateway call
+         * --------------------------------------------------
+         */
         PaymentGatewayResponse gatewayResponse =
                 paymentGateway.processPayment(
-                        savedPayment.getAmount(),
-                        savedPayment.getPaymentMethod()
+                        payment.getAmount(),
+                        payment.getPaymentMethod()
                 );
 
-        // 6. Update payment based on gateway result
+
+        /*
+         * --------------------------------------------------
+         * TRANSACTION B
+         *
+         * Update Payment
+         * Update Booking if payment succeeds
+         *
+         * Both changes happen atomically inside
+         * PaymentPersistenceService
+         * --------------------------------------------------
+         */
+
+        PaymentStatus paymentStatus =
+                gatewayResponse.isSuccessful()
+                        ? PaymentStatus.SUCCESS
+                        : PaymentStatus.FAILED;
+
+        payment =
+                paymentPersistenceService.completePayment(
+                        payment,
+                        booking,
+                        paymentStatus,
+                        gatewayResponse.getTransactionReference()
+                );
+
+
         if (gatewayResponse.isSuccessful()) {
-
-            savedPayment.setPaymentStatus(
-                    PaymentStatus.SUCCESS
-            );
-
-            savedPayment.setTransactionReference(
-                    gatewayResponse.getTransactionReference()
-            );
-
-            booking.setStatus(BookingStatus.CONFIRMED);
 
             log.debug(
                     "Payment successful for booking id: {}",
@@ -130,14 +173,6 @@ public class PaymentServiceImpl implements PaymentService{
 
         } else {
 
-            savedPayment.setPaymentStatus(
-                    PaymentStatus.FAILED
-            );
-
-            savedPayment.setTransactionReference(
-                    gatewayResponse.getTransactionReference()
-            );
-
             log.debug(
                     "Payment failed for booking id: {}",
                     bookingId
@@ -145,10 +180,88 @@ public class PaymentServiceImpl implements PaymentService{
         }
 
 
-
         // 8. Build response
-        return mapToPaymentResponse(savedPayment);
+        return mapToPaymentResponse(payment);
+    }
 
+    @Override
+    public PaymentResponse getPaymentDetails(UUID paymentId) {
+        if(paymentId == null) {
+            log.debug("Payment Id should not be null");
+            throw new IllegalArgumentException("Payment Id should not be null");
+        }
+
+        log.debug(
+                "Fetching payment details for payment id: {}",
+                paymentId
+        );
+
+        Payment payment = paymentRepository
+                .findById(paymentId)
+                .orElseThrow(() -> {
+                    log.debug("Payment not found for id : {}", paymentId);
+                    return new ResourceNotFoundException(
+                           "Payment",
+                           "paymentId",
+                           paymentId.toString()
+                    );
+                });
+
+        User loggedInUser = userService.getCurrentUser();
+
+        if (!payment.getBooking()
+                .getUser()
+                .getUserId()
+                .equals(loggedInUser.getUserId())) {
+
+            throw new AccessDeniedException(
+                    "You do not have access to this payment"
+            );
+        }
+
+        return mapToPaymentResponse(payment);
+    }
+
+    @Override
+    public List<PaymentResponse> getAllPaymentsForBooking(UUID bookingId) {
+        if(bookingId == null) {
+            log.debug("Booking Id should not be null");
+            throw new IllegalArgumentException("Booking Id should not be null");
+        }
+
+        log.debug(
+                "Fetching payment details for booking id: {}",
+                bookingId
+        );
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> {
+                    log.debug("Booking not found for id : {}", bookingId);
+                    return new ResourceNotFoundException(
+                            "Booking",
+                            "bookingId",
+                            bookingId.toString()
+                    );
+                });
+
+        User loggedInUser = userService.getCurrentUser();
+
+        if(!booking.getUser()
+                .getUserId()
+                .equals(loggedInUser.getUserId())) {
+            throw new AccessDeniedException(
+                    "You do not have access to this payment"
+            );
+        }
+
+        List<Payment> payments =
+                paymentRepository.findAllByBookingBookingId(bookingId);
+
+        List<PaymentResponse> paymentResponses =
+                payments
+                        .stream()
+                        .map(this::mapToPaymentResponse)
+                        .toList();
+        return paymentResponses;
     }
 
     private PaymentResponse mapToPaymentResponse(
