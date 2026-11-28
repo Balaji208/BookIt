@@ -157,8 +157,8 @@ public class PaymentServiceImpl implements PaymentService{
 
         payment =
                 paymentPersistenceService.completePayment(
-                        payment,
-                        booking,
+                        payment.getPaymentId(),
+                        bookingId,
                         paymentStatus,
                         gatewayResponse.getTransactionReference()
                 );

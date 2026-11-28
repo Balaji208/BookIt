@@ -1,12 +1,19 @@
 package com.bookit.backend.service;
 
+import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.*;
+import com.bookit.backend.notification.event.BookingConfirmedEvent;
+import com.bookit.backend.notification.event.PaymentSuccessfulEvent;
 import com.bookit.backend.payload.payment.PaymentCreateRequest;
+import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.PaymentRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -14,6 +21,8 @@ import org.springframework.stereotype.Service;
 public class PaymentPersistenceService {
 
     private final PaymentRepository paymentRepository;
+    private final BookingRepository bookingRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public Payment createPendingPayment(
@@ -59,47 +68,98 @@ public class PaymentPersistenceService {
 
     @Transactional
     public Payment completePayment(
-            Payment payment,
-            Booking booking,
+            UUID paymentId,
+            UUID bookingId,
             PaymentStatus paymentStatus,
             String transactionReference
     ) {
-        if (payment == null) {
-            log.debug("Payment cannot be null");
+        // Entity's ids are passed instead of entity to avoid detached-entity issue
+        // 1. Validate parameters
+        if (paymentId == null) {
             throw new IllegalArgumentException(
-                    "Payment cannot be null"
+                    "Payment ID cannot be null"
             );
         }
 
-        if (booking == null) {
-            log.debug("Booking cannot be null");
+        if (bookingId == null) {
             throw new IllegalArgumentException(
-                    "Booking cannot be null"
+                    "Booking ID cannot be null"
             );
         }
 
         if (paymentStatus == null) {
-            log.debug("Payment status cannot be null");
             throw new IllegalArgumentException(
                     "Payment status cannot be null"
             );
         }
 
-        if (transactionReference == null) {
-            log.debug("Transaction reference cannot be null");
+
+
+        // 2. Fetch Payment inside Transaction B
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> {
+                    log.debug("Payment with id : {} not exist", paymentId);
+                    return
+                            new ResourceNotFoundException(
+                                    "Payment", "PaymentId", paymentId
+                            );
+                });
+
+        // 2. Fetch Booking inside Transaction B
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(()->{
+                    log.debug("Booking with id : {} not exist", bookingId);
+                    return
+                            new ResourceNotFoundException(
+                                    "Booking", "BookingId", bookingId
+                            );
+                });
+
+        // 4. Verify that the payment belongs to this booking
+        if (!payment.getBooking().getBookingId().equals(bookingId)) {
             throw new IllegalArgumentException(
-                    "Transaction reference cannot be null"
+                    "Payment does not belong to the specified booking"
             );
         }
 
+        if (payment.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending payments can be completed"
+            );
+        }
+
+        // 5. Validate transaction reference for successful payment
+        if (paymentStatus == PaymentStatus.SUCCESS
+                && transactionReference == null) {
+            throw new IllegalArgumentException(
+                    "Transaction reference cannot be null for successful payment"
+            );
+        }
+
+        // 6. Update Payment
         payment.setPaymentStatus(paymentStatus);
         payment.setTransactionReference(transactionReference);
 
+        // 7. Update Booking only if payment succeeds
         if (paymentStatus == PaymentStatus.SUCCESS) {
             booking.setStatus(BookingStatus.CONFIRMED);
+
+            // Publish payment successful event
+            eventPublisher.publishEvent(
+                    new PaymentSuccessfulEvent(
+                        paymentId, bookingId
+                    )
+            );
+
+            // Publish booking confirmed event
+            eventPublisher.publishEvent(
+                    new BookingConfirmedEvent(bookingId)
+            );
         }
 
-        return paymentRepository.save(payment);
+
+
+        return payment;
     }
 
 }

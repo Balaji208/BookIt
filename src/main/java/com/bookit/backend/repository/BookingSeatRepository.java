@@ -22,6 +22,17 @@ public interface BookingSeatRepository extends JpaRepository<BookingSeat, UUID> 
 
     List<BookingSeat> findByBookingBookingId(UUID bookingId);
 
+    @Query("""
+    SELECT bs
+    FROM BookingSeat bs
+    JOIN FETCH bs.seat s
+    WHERE bs.booking.bookingId = :bookingId
+    ORDER BY s.rowLabel, s.seatNumber
+""")
+    List<BookingSeat> findAllByBookingIdForNotification(
+            @Param("bookingId") UUID bookingId
+    );
+
 
     @Query("""
     SELECT bs

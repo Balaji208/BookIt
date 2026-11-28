@@ -21,7 +21,7 @@ public class PaymentController {
     private PaymentService paymentService;
 
     @PostMapping("/bookings/{bookingId}/payments")
-    private ResponseEntity<PaymentResponse> createPayment(
+    public ResponseEntity<PaymentResponse> createPayment(
             @PathVariable UUID bookingId,
             @RequestBody PaymentCreateRequest paymentCreateRequest
     ) {
@@ -34,14 +34,14 @@ public class PaymentController {
     }
 
     @GetMapping("/payments/{paymentId}")
-    private ResponseEntity<PaymentResponse> getPaymentDetails(@PathVariable UUID paymentId) {
+    public ResponseEntity<PaymentResponse> getPaymentDetails(@PathVariable UUID paymentId) {
         PaymentResponse paymentResponse =
                 paymentService.getPaymentDetails(paymentId);
         return new ResponseEntity<>(paymentResponse, HttpStatus.OK);
     }
 
     @GetMapping("bookings/{bookingId}/payments")
-    private ResponseEntity<List<PaymentResponse>> getAllPaymentsForBooking(
+    public ResponseEntity<List<PaymentResponse>> getAllPaymentsForBooking(
             @PathVariable UUID bookingId
     ) {
         List<PaymentResponse> paymentResponses =

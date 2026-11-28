@@ -3,6 +3,7 @@ package com.bookit.backend.service;
 import com.bookit.backend.exception.APIException;
 import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.*;
+import com.bookit.backend.notification.event.BookingCancelledEvent;
 import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.payload.booking.BookingCreateRequest;
 import com.bookit.backend.payload.booking.BookingResponse;
@@ -14,6 +15,7 @@ import com.bookit.backend.repository.ShowRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -35,7 +37,7 @@ public class BookingServiceImpl implements BookingService {
     private final ShowRepository showRepository;
     private final UserService userService;
     private final SeatRepository seatRepository;
-
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @Override
@@ -81,23 +83,27 @@ public class BookingServiceImpl implements BookingService {
             totalAmount = totalAmount.add(seatPrice);
         }
 
-        Booking booking = createBooking(
-                user,
-                show,
-                totalAmount
-        );
+        // Save booking
+        Booking booking = new Booking();
+
+        booking.setUser(user);
+        booking.setShow(show);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setTotalAmount(totalAmount);
+
+        Booking savedBooking = bookingRepository.save(booking);
 
         // BookingSeat contains booking_id as FK,
         // therefore Booking must exist before BookingSeat records.
         for (BookingSeat bookingSeat : bookingSeats) {
-            bookingSeat.setBooking(booking);
+            bookingSeat.setBooking(savedBooking);
         }
 
         bookingSeatRepository.saveAll(bookingSeats);
 
         // 6. Build the API response
         return buildBookingResponse(
-                booking,
+                savedBooking,
                 bookingSeats
         );
     }
@@ -353,6 +359,10 @@ public class BookingServiceImpl implements BookingService {
                 currentUserId
         );
 
+        // Publish the booking cancelled event
+        eventPublisher.publishEvent(
+                new BookingCancelledEvent(bookingId)
+        );
         return "Booking cancelled successfully!";
     }
 
@@ -547,27 +557,6 @@ public class BookingServiceImpl implements BookingService {
     }
 
 
-    /**
-     * Creates and persists the Booking entity.
-     *
-     * The total amount is stored as a snapshot of the
-     * price paid when the booking was created.
-     */
-    private Booking createBooking(
-            User user,
-            Show show,
-            BigDecimal totalAmount
-    ) {
-
-        Booking booking = new Booking();
-
-        booking.setUser(user);
-        booking.setShow(show);
-        booking.setStatus(BookingStatus.CONFIRMED);
-        booking.setTotalAmount(totalAmount);
-
-        return bookingRepository.save(booking);
-    }
 
 
     /**
