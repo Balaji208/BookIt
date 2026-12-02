@@ -30,19 +30,22 @@ public class RedisConfig {
                         MovieResponse.class
                 );
 
+        // 2. Converts PageResponse<MovieResponse> Java objects into readable JSON strings when saving to Redis,
+        // and parses that JSON back into PageResponse<MovieResponse> objects on cache hits.
         JacksonJsonRedisSerializer<PageResponse<MovieResponse>> serializer =
                 new JacksonJsonRedisSerializer<>(jsonMapper, responseType);
 
         RedisCacheConfiguration cacheConfiguration =
                 RedisCacheConfiguration.defaultCacheConfig()
-                        .entryTtl(Duration.ofMinutes(10))
+                        .entryTtl(Duration.ofMinutes(10))  // Automatically deletes cached entries after 10 minutes (Time-To-Live).
                         .serializeValuesWith(
                                 RedisSerializationContext.SerializationPair
                                         .fromSerializer(serializer)
-                        )
-                        .disableCachingNullValues();
+                        ) // Applies your JSON serializer to cache values (keys still use plain strings by default).
+                        .disableCachingNullValues();  // Prevents null return values from being stored in Redis.
 
-        return RedisCacheManager.builder(connectionFactory)
+
+        return RedisCacheManager.builder(connectionFactory) // RedisCacheManager uses builder pattern
                 .cacheDefaults(cacheConfiguration)
                 .build();
     }

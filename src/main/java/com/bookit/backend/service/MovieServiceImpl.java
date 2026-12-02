@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -75,6 +76,10 @@ public class MovieServiceImpl implements MovieService{
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
 
+    @Cacheable(
+            cacheNames = "movies",
+            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()"
+    )
     @Override
     public PageResponse<MovieResponse> getAllMovies(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
 
