@@ -55,7 +55,9 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie created successfully movieId={}", savedMovie.getMovieId());
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        eventPublisher.publishEvent(
+                new MovieCatalogChangedEvent(movie.getMovieId())
+        );
         log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
                 "after adding movie movieId={}", movie.getMovieId());
 
@@ -87,7 +89,9 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie updated successfully movieId={}", movieId);
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        eventPublisher.publishEvent(
+                new MovieCatalogChangedEvent(movieId)
+        );
         log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
                 "after updating movie movieId={}", movieId);
 
@@ -143,6 +147,10 @@ public class MovieServiceImpl implements MovieService{
         return pageResponse;
     }
 
+    @Cacheable(
+            cacheNames = "movieDetails",
+            key = "#p0"
+    )
     @Override
     public MovieResponse getMovieDetails(UUID movieId) {
         log.debug("Fetching movie details movieId={}", movieId);
@@ -173,7 +181,9 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie deactivated successfully! movieId={}", movieId);
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        eventPublisher.publishEvent(
+                new MovieCatalogChangedEvent(movieId)
+        );
         log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
                 "after deleting movie movieId={}", movieId);
 

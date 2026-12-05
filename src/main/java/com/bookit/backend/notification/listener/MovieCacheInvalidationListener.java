@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.util.UUID;
+
 @Slf4j
 @Component
 public class MovieCacheInvalidationListener {
@@ -22,9 +24,16 @@ public class MovieCacheInvalidationListener {
     )
     public void invalidateMovieCache(MovieCatalogChangedEvent event) {
         Cache movieCache = cacheManager.getCache("movies");
+        Cache movieDetailsCache = cacheManager.getCache("movieDetails");
+        UUID movieId = event.getMovieId();
+
         if(movieCache != null) {
             movieCache.clear();
             log.info("Movies cache cleared successfully for cache invalidation");
+        }
+        if(movieDetailsCache != null) {
+            movieDetailsCache.evict(movieId);
+            log.info("Movie details cache cleared successfully for cache invalidation");
         }
     }
 

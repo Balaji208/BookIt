@@ -14,6 +14,7 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
+import java.util.Map;
 
 @Configuration
 @EnableCaching
@@ -32,21 +33,45 @@ public class RedisConfig {
 
         // 2. Converts PageResponse<MovieResponse> Java objects into readable JSON strings when saving to Redis,
         // and parses that JSON back into PageResponse<MovieResponse> objects on cache hits.
-        JacksonJsonRedisSerializer<PageResponse<MovieResponse>> serializer =
+        JacksonJsonRedisSerializer<PageResponse<MovieResponse>> moviesSerializer =
                 new JacksonJsonRedisSerializer<>(jsonMapper, responseType);
 
-        RedisCacheConfiguration cacheConfiguration =
+        JacksonJsonRedisSerializer<MovieResponse> movieDetailsSerializer =
+                new JacksonJsonRedisSerializer<>(jsonMapper, MovieResponse.class);
+
+        RedisCacheConfiguration defaultConfiguration =
                 RedisCacheConfiguration.defaultCacheConfig()
                         .entryTtl(Duration.ofMinutes(10))  // Automatically deletes cached entries after 10 minutes (Time-To-Live).
+                        .disableCachingNullValues();
+
+        // Movie listing cache configuration
+        RedisCacheConfiguration moviesConfiguration =
+                defaultConfiguration
+                        .entryTtl(Duration.ofMinutes(5))
                         .serializeValuesWith(
-                                RedisSerializationContext.SerializationPair
-                                        .fromSerializer(serializer)
-                        ) // Applies your JSON serializer to cache values (keys still use plain strings by default).
-                        .disableCachingNullValues();  // Prevents null return values from being stored in Redis.
+                        RedisSerializationContext.SerializationPair
+                                .fromSerializer(moviesSerializer)
+                );
 
+        // Movie details cache configuration
+        RedisCacheConfiguration movieDetailsConfiguration =
+                defaultConfiguration
+                        .entryTtl(Duration.ofMinutes(30))
+                        .serializeValuesWith(
+                        RedisSerializationContext.SerializationPair
+                                .fromSerializer(movieDetailsSerializer)
+                );
 
-        return RedisCacheManager.builder(connectionFactory) // RedisCacheManager uses builder pattern
-                .cacheDefaults(cacheConfiguration)
+        //  Create Redis cache manager
+        return RedisCacheManager.builder(connectionFactory)
+                .cacheDefaults(defaultConfiguration)
+                .withInitialCacheConfigurations(
+                        Map.of(
+                                "movies", moviesConfiguration,
+                                "movieDetails", movieDetailsConfiguration
+                        )
+                )
                 .build();
+
     }
 }
