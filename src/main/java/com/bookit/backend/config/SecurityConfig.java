@@ -78,7 +78,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/*/screens", "/api/*/screens/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/*/seats", "/api/*/seats/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/*/shows", "/api/*/shows/**").permitAll()
-
+                        .requestMatchers(HttpMethod.GET, "/actuator/**").permitAll()
                         // 3. Customer & Shared Booking/Payment Operations
                         .requestMatchers(HttpMethod.GET, "/api/*/bookings", "/api/*/bookings/**").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/*/bookings", "/api/*/bookings/**").hasAnyRole("CUSTOMER", "ADMIN")
@@ -94,6 +94,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/*/seats/**").hasRole("ADMIN")
                         .requestMatchers("/api/*/shows/**").hasRole("ADMIN")
                         .requestMatchers("/api/*/user/**").hasRole("ADMIN")
+
 
                         // 5. Error Endpoint & Secure Fallback
                         .requestMatchers("/error").permitAll()

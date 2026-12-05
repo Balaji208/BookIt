@@ -2,7 +2,9 @@ package com.bookit.backend.config;
 
 import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.payload.movie.MovieResponse;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -19,7 +21,7 @@ import java.util.Map;
 @Configuration
 @EnableCaching
 
-public class RedisConfig {
+public class RedisConfig implements CachingConfigurer {
     @Bean
     public RedisCacheManager cacheManager(
             RedisConnectionFactory connectionFactory,
@@ -71,7 +73,14 @@ public class RedisConfig {
                                 "movieDetails", movieDetailsConfiguration
                         )
                 )
+                .enableStatistics()
                 .build();
 
+    }
+
+    @Override
+    @Bean
+    public CacheErrorHandler errorHandler() {
+        return new RedisCacheErrorHandler();
     }
 }

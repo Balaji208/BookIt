@@ -19,21 +19,40 @@ public class MovieCacheInvalidationListener {
         this.cacheManager = cacheManager;
     }
 
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void invalidateMovieCache(MovieCatalogChangedEvent event) {
-        Cache movieCache = cacheManager.getCache("movies");
-        Cache movieDetailsCache = cacheManager.getCache("movieDetails");
+
         UUID movieId = event.getMovieId();
 
-        if(movieCache != null) {
-            movieCache.clear();
-            log.info("Movies cache cleared successfully for cache invalidation");
-        }
-        if(movieDetailsCache != null) {
-            movieDetailsCache.evict(movieId);
-            log.info("Movie details cache cleared successfully for cache invalidation");
+        log.info(
+                "Movie cache invalidation event received. movieId={}",
+                movieId
+        );
+
+        try {
+            Cache movieDetailsCache = cacheManager.getCache("movieDetails");
+
+            log.info(
+                    "Movie details cache retrieved: {}",
+                    movieDetailsCache != null
+            );
+
+            if (movieDetailsCache != null) {
+
+                log.info("Attempting movie details cache eviction. movieId={}", movieId);
+
+                movieDetailsCache.evict(movieId);
+
+                log.info("Movie details cache eviction completed. movieId={}", movieId);
+            }
+
+        } catch (RuntimeException exception) {
+
+            log.error(
+                    "Failed to evict movie details cache. movieId={}",
+                    movieId,
+                    exception
+            );
         }
     }
 
