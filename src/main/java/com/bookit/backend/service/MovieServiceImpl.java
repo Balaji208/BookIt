@@ -3,6 +3,7 @@ package com.bookit.backend.service;
 import com.bookit.backend.exception.APIException;
 import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.Movie;
+import com.bookit.backend.notification.event.MovieCatalogChangedEvent;
 import com.bookit.backend.payload.movie.MovieRequest;
 import com.bookit.backend.payload.movie.MovieResponse;
 import com.bookit.backend.payload.PageResponse;
@@ -12,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,6 +33,10 @@ public class MovieServiceImpl implements MovieService{
     @Autowired
     private ModelMapper modelMapper;
 
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Transactional // @Transactional for cache invalidation
     @Override
     public MovieResponse addMovie(MovieRequest movieRequest) {
         log.debug("Creating movie title={}", movieRequest.getTitle());
@@ -47,6 +53,12 @@ public class MovieServiceImpl implements MovieService{
         Movie savedMovie = movieRepository.save(movie);
 
         log.info("Movie created successfully movieId={}", savedMovie.getMovieId());
+
+        // Publishing MovieCatalogChangedEvent for cache invalidation
+        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
+                "after adding movie movieId={}", movie.getMovieId());
+
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
 
@@ -73,6 +85,12 @@ public class MovieServiceImpl implements MovieService{
         savedMovie.setReleaseDate(movieRequest.getReleaseDate());
 
         log.info("Movie updated successfully movieId={}", movieId);
+
+        // Publishing MovieCatalogChangedEvent for cache invalidation
+        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
+                "after updating movie movieId={}", movieId);
+
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
 
@@ -153,6 +171,12 @@ public class MovieServiceImpl implements MovieService{
 
         savedMovie.setActive(false);
         log.info("Movie deactivated successfully! movieId={}", movieId);
+
+        // Publishing MovieCatalogChangedEvent for cache invalidation
+        eventPublisher.publishEvent(new MovieCatalogChangedEvent());
+        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
+                "after deleting movie movieId={}", movieId);
+
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
 }
