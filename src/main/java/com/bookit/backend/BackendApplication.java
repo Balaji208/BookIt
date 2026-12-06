@@ -8,11 +8,6 @@ import org.springframework.context.annotation.Bean;
 
 @SpringBootApplication
 public class BackendApplication {
-
-
-    @Value("${bookit.mail.from:${spring.mail.username}}")
-    private String fromEmail; // Removed 'static'
-
     public static void main(String[] args) {
         SpringApplication.run(BackendApplication.class, args);
     }

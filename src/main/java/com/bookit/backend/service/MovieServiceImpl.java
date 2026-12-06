@@ -4,11 +4,14 @@ import com.bookit.backend.exception.APIException;
 import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.Movie;
 import com.bookit.backend.notification.event.MovieCatalogChangedEvent;
+import com.bookit.backend.outbox.entity.OutboxEvent;
+import com.bookit.backend.outbox.service.OutboxEventService;
 import com.bookit.backend.payload.movie.MovieRequest;
 import com.bookit.backend.payload.movie.MovieResponse;
 import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.repository.MovieRepository;
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +28,7 @@ import java.util.UUID;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class MovieServiceImpl implements MovieService{
 
     @Autowired
@@ -35,6 +39,9 @@ public class MovieServiceImpl implements MovieService{
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private final OutboxEventService outboxEventService;
 
     @Transactional // @Transactional for cache invalidation
     @Override
@@ -58,6 +65,9 @@ public class MovieServiceImpl implements MovieService{
         eventPublisher.publishEvent(
                 new MovieCatalogChangedEvent(movie.getMovieId())
         );
+
+
+
         log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
                 "after adding movie movieId={}", movie.getMovieId());
 
@@ -89,9 +99,13 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie updated successfully movieId={}", movieId);
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(
-                new MovieCatalogChangedEvent(movieId)
-        );
+//        eventPublisher.publishEvent(
+//                new MovieCatalogChangedEvent(movieId)
+//        );
+
+        // Persist cache invalidation event in the outbox
+        outboxEventService.saveMovieCacheInvalidationEvent(movieId);
+
         log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
                 "after updating movie movieId={}", movieId);
 
