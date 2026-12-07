@@ -1,13 +1,19 @@
 package com.bookit.backend.outbox.service;
 
+import com.bookit.backend.outbox.entity.OutboxEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
 
+@Service
 @RequiredArgsConstructor
 @Slf4j
 public class OutboxProcessor {
+
     private final OutboxClaimService outboxClaimService;
+
+    private final OutboxEventDispatcher outboxEventDispatcher;
 
 //    @Scheduled(fixedDelay = 5000)
     public void processPendingEvents() {
@@ -20,5 +26,16 @@ public class OutboxProcessor {
             return;
         }
         log.info("Retrieved {} events for processing", events.size());
+
+        for(OutboxEvent event : events) {
+
+            log.info(
+                    "Processing outbox event. eventId={}, eventType={}",
+                    event.getId(),
+                    event.getEventType()
+            );
+
+            outboxEventDispatcher.dispatch(event);
+        }
     }
 }
