@@ -15,6 +15,9 @@ public class OutboxProcessor {
 
     private final OutboxEventDispatcher outboxEventDispatcher;
 
+    private final OutboxEventStatusService outboxEventStatusService;
+
+
 //    @Scheduled(fixedDelay = 5000)
     public void processPendingEvents() {
         log.debug("Outbox polling started");
@@ -29,13 +32,29 @@ public class OutboxProcessor {
 
         for(OutboxEvent event : events) {
 
-            log.info(
-                    "Processing outbox event. eventId={}, eventType={}",
-                    event.getId(),
-                    event.getEventType()
-            );
+            try {
+                log.info(
+                        "Processing outbox event. eventId={}, eventType={}",
+                        event.getEventId(),
+                        event.getEventType()
+                );
 
-            outboxEventDispatcher.dispatch(event);
+                outboxEventDispatcher.dispatch(event);
+                outboxEventStatusService.markAsProcessed(event.getEventId());
+            }
+            catch (Exception e) {
+                log.error(
+                        "Failed to process outbox event. eventId={}",
+                        event.getEventId(),
+                        e
+                );
+                outboxEventStatusService.scheduleRetry(
+                        event.getEventId(),
+                        e
+                );
+            }
+
+
         }
     }
 }

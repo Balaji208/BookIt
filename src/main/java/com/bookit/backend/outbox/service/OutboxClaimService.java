@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 
 /*
@@ -27,8 +28,11 @@ public class OutboxClaimService {
 
         List<OutboxEvent> events =
                 outboxEventRepository.claimPendingEvents(batchSize);
-        events.forEach(event ->
-                event.setStatus("PROCESSING")
+
+        events.forEach(event -> {
+                event.setStatus("PROCESSING");
+                event.setProcessingStartedAt(Instant.now());
+            }
         );
 
         log.info("Claimed {} outbox events", events.size());

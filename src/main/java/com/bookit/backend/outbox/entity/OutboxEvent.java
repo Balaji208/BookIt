@@ -11,14 +11,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "outbox_event")
+@Table(name = "outbox_events")
 @Getter
 @Setter
 public class OutboxEvent {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private UUID eventId;
 
     @Column(name = "event_type", nullable = false, length = 100)
     private String eventType;
@@ -51,6 +51,9 @@ public class OutboxEvent {
 
     @Column(name = "processed_at")
     private Instant processedAt;
+
+    @Column(name = "processing_started_at")
+    private Instant processingStartedAt;
 
     // @PrePersist is a JPA lifecycle annotation that automatically runs a method
     // right before a new entity is saved to the database for the first time
