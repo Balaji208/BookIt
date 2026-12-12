@@ -31,9 +31,9 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
 
     @Query(value = """
         SELECT *
-        FROM outbox_event
+        FROM outbox_events
         WHERE status = 'PENDING'
-          AND nextAttemptAt <= CURRENT_TIMESTAMP
+          AND next_attempt_at <= CURRENT_TIMESTAMP
         ORDER BY created_at ASC
         LIMIT :batchSize
         FOR UPDATE SKIP LOCKED
@@ -44,7 +44,7 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
 
     @Modifying
     @Query(value = """
-    UPDATE outbox_event
+    UPDATE outbox_events
     SET status = 'PENDING',
         processing_started_at = NULL,
         next_attempt_at = CURRENT_TIMESTAMP

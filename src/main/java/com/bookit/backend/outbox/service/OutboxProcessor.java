@@ -21,7 +21,7 @@ public class OutboxProcessor {
 
 
 
-//    @Scheduled(fixedDelay = 5000)
+    @Scheduled(fixedDelay = 5000)
     public void processPendingEvents() {
 
         log.debug("Outbox polling started");

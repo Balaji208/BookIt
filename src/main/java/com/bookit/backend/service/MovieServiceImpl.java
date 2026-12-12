@@ -3,7 +3,6 @@ package com.bookit.backend.service;
 import com.bookit.backend.exception.APIException;
 import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.Movie;
-import com.bookit.backend.notification.event.MovieCatalogChangedEvent;
 import com.bookit.backend.outbox.entity.OutboxEvent;
 import com.bookit.backend.outbox.service.OutboxEventService;
 import com.bookit.backend.payload.movie.MovieRequest;
@@ -37,13 +36,13 @@ public class MovieServiceImpl implements MovieService{
     @Autowired
     private ModelMapper modelMapper;
 
-    @Autowired
-    private ApplicationEventPublisher eventPublisher;
+//    @Autowired
+//    private ApplicationEventPublisher eventPublisher;
 
     @Autowired
     private final OutboxEventService outboxEventService;
 
-    @Transactional // @Transactional for cache invalidation
+    @Transactional //  Movie changes and Outbox event must commit atomically
     @Override
     public MovieResponse addMovie(MovieRequest movieRequest) {
         log.debug("Creating movie title={}", movieRequest.getTitle());
@@ -62,14 +61,18 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie created successfully movieId={}", savedMovie.getMovieId());
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(
-                new MovieCatalogChangedEvent(movie.getMovieId())
-        );
+//        eventPublisher.publishEvent(
+//                new MovieCatalogChangedEvent(movie.getMovieId())
+//        );
+//
+//
+//
+//        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
+//                "after adding movie movieId={}", movie.getMovieId());
 
-
-
-        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
-                "after adding movie movieId={}", movie.getMovieId());
+        outboxEventService.saveMovieCacheInvalidationEvent(savedMovie.getMovieId());
+        log.info("Outbox movie cache invalidation event saved. movieId={}",
+                savedMovie.getMovieId());
 
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
@@ -106,8 +109,7 @@ public class MovieServiceImpl implements MovieService{
         // Persist cache invalidation event in the outbox
         outboxEventService.saveMovieCacheInvalidationEvent(movieId);
 
-        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
-                "after updating movie movieId={}", movieId);
+        log.info("Outbox movie cache invalidation event saved. movieId={}", movieId);
 
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
@@ -195,12 +197,15 @@ public class MovieServiceImpl implements MovieService{
         log.info("Movie deactivated successfully! movieId={}", movieId);
 
         // Publishing MovieCatalogChangedEvent for cache invalidation
-        eventPublisher.publishEvent(
-                new MovieCatalogChangedEvent(movieId)
-        );
-        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
-                "after deleting movie movieId={}", movieId);
+//        eventPublisher.publishEvent(
+//                new MovieCatalogChangedEvent(movieId)
+//        );
+//        log.info("MovieCatalogChangedEvent published successfully from MovieServiceImpl! " +
+//                "after deleting movie movieId={}", movieId);
 
+
+        outboxEventService.saveMovieCacheInvalidationEvent(movieId);
+        log.info("Outbox movie cache invalidation event saved. movieId={}", movieId);
         return modelMapper.map(savedMovie, MovieResponse.class);
     }
 }
