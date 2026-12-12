@@ -19,7 +19,7 @@ public class OutboxEventDispatcher {
 
         log.info(
                 "Dispatching outbox event. eventId={}, eventType={}",
-                event.getId(),
+                event.getEventId(),
                 event.getEventType()
         );
 

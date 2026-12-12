@@ -17,44 +17,50 @@ public class OutboxProcessor {
 
     private final OutboxEventStatusService outboxEventStatusService;
 
+    private final OutboxRecoveryService outboxRecoveryService;
+
+
 
 //    @Scheduled(fixedDelay = 5000)
     public void processPendingEvents() {
+
         log.debug("Outbox polling started");
 
+        // Step 1: Recover events stuck in PROCESSING
+        outboxRecoveryService.recoverStuckEvents();
+
+        // Step 2: Claim pending events
         var events = outboxClaimService.claimPendingEvents(100);
 
-        if(events.isEmpty()) {
-            log.info("No pending outbox events found");
+        if (events.isEmpty()) {
+            log.debug("No pending outbox events found");
             return;
         }
+
         log.info("Retrieved {} events for processing", events.size());
 
-        for(OutboxEvent event : events) {
+        // Step 3: Dispatch and record outcome
+        for (OutboxEvent event : events) {
 
             try {
-                log.info(
-                        "Processing outbox event. eventId={}, eventType={}",
-                        event.getEventId(),
-                        event.getEventType()
-                );
-
                 outboxEventDispatcher.dispatch(event);
+
                 outboxEventStatusService.markAsProcessed(event.getEventId());
-            }
-            catch (Exception e) {
+
+            } catch (Exception exception) {
+
                 log.error(
                         "Failed to process outbox event. eventId={}",
                         event.getEventId(),
-                        e
+                        exception
                 );
+
                 outboxEventStatusService.scheduleRetry(
                         event.getEventId(),
-                        e
+                        exception
                 );
             }
-
-
         }
     }
+
 }

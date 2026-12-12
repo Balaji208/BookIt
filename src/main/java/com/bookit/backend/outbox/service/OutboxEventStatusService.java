@@ -41,6 +41,7 @@ public class OutboxEventStatusService {
         event.setStatus(OutboxEventStatus.PROCESSED.name());
         event.setProcessedAt(Instant.now());
         event.setLastError(null);
+        event.setProcessingStartedAt(null);
     }
 
     @Transactional
@@ -65,6 +66,7 @@ public class OutboxEventStatusService {
                     eventId,
                     retryCount
             );
+            event.setProcessingStartedAt(null);
             return;
         }
 
@@ -75,6 +77,8 @@ public class OutboxEventStatusService {
         event.setNextAttemptAt(
                 Instant.now().plusSeconds(delaySeconds)
         );
+
+        event.setProcessingStartedAt(null);
 
         log.warn(
                 "Outbox event retry scheduled. eventId={}, retryCount={}, nextAttemptAt={}",
