@@ -2,6 +2,7 @@ package com.bookit.backend.config;
 
 import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.payload.movie.MovieResponse;
+import com.bookit.backend.payload.theatre.TheatreResponse;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
@@ -27,19 +28,26 @@ public class RedisConfig implements CachingConfigurer {
             RedisConnectionFactory connectionFactory,
             JsonMapper jsonMapper) {
 
-        JavaType responseType = jsonMapper.getTypeFactory()
-                .constructParametricType(
-                        PageResponse.class,
-                        MovieResponse.class
-                );
+        JavaType moviePageType = jsonMapper.getTypeFactory()
+                .constructParametricType(PageResponse.class, MovieResponse.class);
+
+        JavaType theatrePageType = jsonMapper.getTypeFactory()
+                .constructParametricType(PageResponse.class, TheatreResponse.class);
 
         // 2. Converts PageResponse<MovieResponse> Java objects into readable JSON strings when saving to Redis,
         // and parses that JSON back into PageResponse<MovieResponse> objects on cache hits.
         JacksonJsonRedisSerializer<PageResponse<MovieResponse>> moviesSerializer =
-                new JacksonJsonRedisSerializer<>(jsonMapper, responseType);
+                new JacksonJsonRedisSerializer<>(jsonMapper, moviePageType);
 
         JacksonJsonRedisSerializer<MovieResponse> movieDetailsSerializer =
                 new JacksonJsonRedisSerializer<>(jsonMapper, MovieResponse.class);
+
+        JacksonJsonRedisSerializer<PageResponse<TheatreResponse>> theatresSerializer =
+                new JacksonJsonRedisSerializer<>(jsonMapper, theatrePageType);
+
+        JacksonJsonRedisSerializer<TheatreResponse> theatreDetailsSerializer =
+                new JacksonJsonRedisSerializer<>(jsonMapper, TheatreResponse.class);
+
 
         RedisCacheConfiguration defaultConfiguration =
                 RedisCacheConfiguration.defaultCacheConfig()
@@ -64,13 +72,34 @@ public class RedisConfig implements CachingConfigurer {
                                 .fromSerializer(movieDetailsSerializer)
                 );
 
+
+        // Theatre listing cache configuration
+        RedisCacheConfiguration theatresConfiguration =
+                defaultConfiguration
+                        .entryTtl(Duration.ofMinutes(5))
+                        .serializeValuesWith(
+                                RedisSerializationContext.SerializationPair
+                                        .fromSerializer(theatresSerializer)
+                        );
+
+        // Theatre details cache configuration
+        RedisCacheConfiguration theatreDetailsConfiguration =
+                defaultConfiguration
+                        .entryTtl(Duration.ofMinutes(30))
+                        .serializeValuesWith(
+                                RedisSerializationContext.SerializationPair
+                                        .fromSerializer(theatreDetailsSerializer)
+                        );
+
         //  Create Redis cache manager
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultConfiguration)
                 .withInitialCacheConfigurations(
                         Map.of(
                                 "movies", moviesConfiguration,
-                                "movieDetails", movieDetailsConfiguration
+                                "movieDetails", movieDetailsConfiguration,
+                                "theatres", theatresConfiguration,
+                                "theatreDetails", theatreDetailsConfiguration
                         )
                 )
                 .enableStatistics()

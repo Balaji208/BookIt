@@ -3,14 +3,17 @@ package com.bookit.backend.service;
 import com.bookit.backend.exception.APIException;
 import com.bookit.backend.exception.ResourceNotFoundException;
 import com.bookit.backend.model.Theatre;
+import com.bookit.backend.outbox.service.OutboxEventService;
 import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.payload.theatre.TheatreRequest;
 import com.bookit.backend.payload.theatre.TheatreResponse;
 import com.bookit.backend.repository.TheatreRepository;
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,14 +25,19 @@ import java.util.UUID;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class TheatreServiceImpl implements TheatreService{
 
-    @Autowired
-    private TheatreRepository theatreRepository;
 
-    @Autowired
-    private ModelMapper modelMapper;
+    private final TheatreRepository theatreRepository;
 
+
+    private final ModelMapper modelMapper;
+
+    private final OutboxEventService outboxEventService;
+
+
+    @Transactional //  Theatre changes and Outbox event must commit atomically
     @Override
     public TheatreResponse addTheatre(TheatreRequest theatreRequest) {
 
@@ -47,6 +55,14 @@ public class TheatreServiceImpl implements TheatreService{
         Theatre savedTheatre = theatreRepository.save(theatre);
 
         log.info("Theatre created successfully theatreId={}", savedTheatre.getTheatreId());
+
+        // Push this outbox event in db
+        outboxEventService.saveTheatreCacheInvalidationEvent(
+                savedTheatre.getTheatreId()
+        );
+        log.info("Outbox theatre cache invalidation event saved. theatreId={}",
+                savedTheatre.getTheatreId());
+
         return modelMapper.map(savedTheatre, TheatreResponse.class);
     }
 
@@ -78,6 +94,15 @@ public class TheatreServiceImpl implements TheatreService{
         savedTheatre.setLongitude(theatreRequest.getLongitude());
 
         log.info("Theatre updated successfully theatreId={}", theatreId);
+
+        // Push this outbox event in db
+        outboxEventService.saveTheatreCacheInvalidationEvent(
+                theatreId
+        );
+        log.info("Outbox theatre cache invalidation event saved. theatreId={}",
+                theatreId
+        );
+
         return modelMapper.map(savedTheatre, TheatreResponse.class);
     }
 
@@ -96,9 +121,20 @@ public class TheatreServiceImpl implements TheatreService{
         savedTheatre.setActive(false); // soft deletion
 
         log.info("Theatre deactivated successfully theatreId={}", theatreId);
+
+        // Push this outbox event in db
+        outboxEventService.saveTheatreCacheInvalidationEvent(
+                savedTheatre.getTheatreId()
+        );
+        log.info("Outbox theatre cache invalidation event saved. theatreId={}",
+                theatreId);
         return modelMapper.map(savedTheatre, TheatreResponse.class);
     }
 
+    @Cacheable(
+            cacheNames = "theatres",
+            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()"
+    )
     @Override
     public PageResponse<TheatreResponse> getAllTheatres(
             Integer pageNumber,
@@ -148,6 +184,10 @@ public class TheatreServiceImpl implements TheatreService{
         return theatrePageResponse;
     }
 
+    @Cacheable(
+            cacheNames = "theatreDetails",
+            key = "#p0"
+    )
     @Override
     public TheatreResponse getTheatreDetails(UUID theatreId) {
 

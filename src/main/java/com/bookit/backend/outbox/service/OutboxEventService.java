@@ -16,6 +16,7 @@ public class OutboxEventService {
     private final OutboxEventRepository outboxEventRepository;
 
     public void saveMovieCacheInvalidationEvent(UUID movieId) {
+
         OutboxEvent event = new OutboxEvent();
 
         event.setEventType("MOVIE_CACHE_INVALIDATION");
@@ -28,4 +29,18 @@ public class OutboxEventService {
         event.setStatus("PENDING");
         outboxEventRepository.save(event);
     }
+    public void saveTheatreCacheInvalidationEvent(UUID theatreId) {
+
+        OutboxEvent event = new OutboxEvent();
+
+        event.setEventType("THEATRE_CACHE_INVALIDATION");
+        event.setAggregateType("THEATRE");
+        event.setAggregateId(theatreId);
+        event.setPayload(
+                "{\"theatreId\":\"" + theatreId + "\"}"
+        );
+        event.setStatus("PENDING");
+        outboxEventRepository.save(event);
+    }
+
 }
