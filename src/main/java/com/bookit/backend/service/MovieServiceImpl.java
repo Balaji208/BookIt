@@ -114,7 +114,8 @@ public class MovieServiceImpl implements MovieService{
 
     @Cacheable(
             cacheNames = "movies",
-            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()"
+            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()",
+            sync = true
     )
     @Override
     public PageResponse<MovieResponse> getAllMovies(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
@@ -163,7 +164,8 @@ public class MovieServiceImpl implements MovieService{
 
     @Cacheable(
             cacheNames = "movieDetails",
-            key = "#p0"
+            key = "#p0",
+            sync = true
     )
     @Override
     public MovieResponse getMovieDetails(UUID movieId) {

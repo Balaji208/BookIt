@@ -7,6 +7,7 @@ import com.bookit.backend.payload.PageResponse;
 import com.bookit.backend.service.MovieService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import java.util.UUID;
 @Validated
 @RestController
 @RequestMapping("/api/v1")
+@Slf4j
 public class MovieController {
 
     @Autowired

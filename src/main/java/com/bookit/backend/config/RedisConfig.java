@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
@@ -91,8 +92,11 @@ public class RedisConfig implements CachingConfigurer {
                                         .fromSerializer(theatreDetailsSerializer)
                         );
 
+        RedisCacheWriter cacheWriter =
+                RedisCacheWriter.lockingRedisCacheWriter(connectionFactory);
+
         //  Create Redis cache manager
-        return RedisCacheManager.builder(connectionFactory)
+        return RedisCacheManager.builder(cacheWriter)
                 .cacheDefaults(defaultConfiguration)
                 .withInitialCacheConfigurations(
                         Map.of(

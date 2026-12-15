@@ -133,7 +133,8 @@ public class TheatreServiceImpl implements TheatreService{
 
     @Cacheable(
             cacheNames = "theatres",
-            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()"
+            key = "#p0 + ':' + #p1 + ':' + #p2?.toLowerCase() + ':' + #p3?.toLowerCase()",
+            sync = true
     )
     @Override
     public PageResponse<TheatreResponse> getAllTheatres(
@@ -186,7 +187,8 @@ public class TheatreServiceImpl implements TheatreService{
 
     @Cacheable(
             cacheNames = "theatreDetails",
-            key = "#p0"
+            key = "#p0",
+            sync = true
     )
     @Override
     public TheatreResponse getTheatreDetails(UUID theatreId) {
