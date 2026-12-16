@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Configuration
 @EnableCaching
@@ -58,7 +59,7 @@ public class RedisConfig implements CachingConfigurer {
         // Movie listing cache configuration
         RedisCacheConfiguration moviesConfiguration =
                 defaultConfiguration
-                        .entryTtl(Duration.ofMinutes(5))
+                        .entryTtl(ttlWithJitter(Duration.ofMinutes(30)))
                         .serializeValuesWith(
                         RedisSerializationContext.SerializationPair
                                 .fromSerializer(moviesSerializer)
@@ -111,6 +112,23 @@ public class RedisConfig implements CachingConfigurer {
 
     }
 
+    // Dynamic Time-To-Live (TTL) generator method that adds ±10% randomness
+    private RedisCacheWriter.TtlFunction ttlWithJitter(Duration baseTtl) {
+        return (key, value) -> {
+            long baseMillis = baseTtl.toMillis();
+
+            long jitterMillis = (long) (baseMillis * 0.10);
+
+            long minTtl = baseMillis - jitterMillis;
+            long maxTtl = baseMillis + jitterMillis;
+            // ThreadLocalRandom is used instead of Math.random() because it avoids thread contention
+            // under high concurrent traffic.
+            long actualTtl = ThreadLocalRandom.current()
+                    .nextLong(minTtl, maxTtl + 1);
+
+            return Duration.ofMillis(actualTtl);
+        };
+    }
     @Override
     @Bean
     public CacheErrorHandler errorHandler() {
