@@ -68,7 +68,7 @@ public class RedisConfig implements CachingConfigurer {
         // Movie details cache configuration
         RedisCacheConfiguration movieDetailsConfiguration =
                 defaultConfiguration
-                        .entryTtl(Duration.ofMinutes(30))
+                        .entryTtl(ttlWithJitter(Duration.ofMinutes(30)))
                         .serializeValuesWith(
                         RedisSerializationContext.SerializationPair
                                 .fromSerializer(movieDetailsSerializer)
@@ -78,7 +78,7 @@ public class RedisConfig implements CachingConfigurer {
         // Theatre listing cache configuration
         RedisCacheConfiguration theatresConfiguration =
                 defaultConfiguration
-                        .entryTtl(Duration.ofMinutes(5))
+                        .entryTtl(ttlWithJitter(Duration.ofMinutes(5)))
                         .serializeValuesWith(
                                 RedisSerializationContext.SerializationPair
                                         .fromSerializer(theatresSerializer)
@@ -87,7 +87,7 @@ public class RedisConfig implements CachingConfigurer {
         // Theatre details cache configuration
         RedisCacheConfiguration theatreDetailsConfiguration =
                 defaultConfiguration
-                        .entryTtl(Duration.ofMinutes(30))
+                        .entryTtl(ttlWithJitter(Duration.ofMinutes(30)))
                         .serializeValuesWith(
                                 RedisSerializationContext.SerializationPair
                                         .fromSerializer(theatreDetailsSerializer)
